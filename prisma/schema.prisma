@@ -42,6 +42,11 @@ model Profile {
   sessions                Session[]
   departmentMemberships   DepartmentMember[]
   temporaryPassword       TempPassword?
+  performanceFolders      PerformanceYearFolder[] @relation("PerformanceFolderCreator")
+  performanceVerifications PerformanceMeasure[] @relation("PerformanceVerifier")
+  performanceRevisions    PerformanceFieldRevision[] @relation("PerformanceRevisionAuthor")
+  performanceEditions     PerformanceResultEdition[] @relation("PerformanceEditionVerifier")
+  performanceNotices      PerformanceNotice[]
 }
 
 model ProfileRole {
@@ -99,6 +104,7 @@ model Department {
   updatedAt            DateTime                      @updatedAt
   members              DepartmentMember[]
   recommendationLinks  RecommendationSspDepartment[]
+  performanceLinks     PerformanceMeasureDepartment[]
 }
 
 model DepartmentMember {
@@ -237,12 +243,138 @@ model AuditLog {
   summary          String
   /** Difference: JSON зі змінами { changes: [{ field, before, after }] }. */
   difference       String   @default("{\"changes\":[]}")
+  /** Тип звітності, якщо подія належить окремому модулю. Порожньо для наявних записів. */
+  reportingType    String   @default("")
 
   @@index([createdAt])
+  @@index([reportingType])
   @@index([action])
   @@index([entityType])
   @@index([entityId])
   @@index([recommendationId])
   @@index([auditFolderId])
   @@index([agentId])
+}
+
+/**
+ * Показники діяльності. Окремий контур від рекомендацій внутрішнього аудиту.
+ * На один календарний рік — одна папка.
+ */
+model PerformanceYearFolder {
+  id          String   @id @default(cuid())
+  year        Int      @unique
+  createdAt   DateTime @default(now())
+  archivedAt  DateTime?
+  createdById String?
+  createdBy   Profile? @relation("PerformanceFolderCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  groups      PerformanceMeasureGroup[]
+
+  @@index([createdAt])
+}
+
+model PerformanceMeasureGroup {
+  id        String                @id @default(cuid())
+  folderId  String
+  folder    PerformanceYearFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  title     String
+  position  Int
+  createdAt DateTime              @default(now())
+  measures  PerformanceMeasure[]
+
+  @@unique([folderId, position])
+  @@index([folderId])
+}
+
+model PerformanceMeasure {
+  id                       String                   @id @default(cuid())
+  groupId                  String
+  group                    PerformanceMeasureGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  position                 Int
+  activityText             String                   @default("")
+  criteriaText             String                   @default("")
+  status                   PerformanceMeasureStatus @default(draft)
+  executionState           String                   @default("")
+  conclusion               String                   @default("")
+  submittedAt              DateTime?
+  managerComment           String                   @default("")
+  analystComment           String                   @default("")
+  verifiedAt               DateTime?
+  verifiedById             String?
+  verifiedBy               Profile?                 @relation("PerformanceVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  publishedExecutionState  String                   @default("")
+  publishedConclusion      String                   @default("")
+  publishedAt              DateTime?
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  departments              PerformanceMeasureDepartment[]
+  revisions                PerformanceFieldRevision[]
+  editions                 PerformanceResultEdition[]
+  notices                  PerformanceNotice[]
+
+  @@unique([groupId, position])
+  @@index([groupId])
+  @@index([status])
+}
+
+model PerformanceMeasureDepartment {
+  measureId    String
+  departmentId String
+  measure      PerformanceMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  department   Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@id([measureId, departmentId])
+  @@index([departmentId])
+}
+
+/** Доповнення полів. Попередній текст не стирається. */
+model PerformanceFieldRevision {
+  id           String             @id @default(cuid())
+  measureId    String
+  measure      PerformanceMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  fieldKey     String
+  content      String
+  changeReason String             @default("")
+  createdById  String?
+  createdBy    Profile?           @relation("PerformanceRevisionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+
+  @@index([measureId, createdAt])
+}
+
+/** Остання та попередні верифіковані редакції результатів. */
+model PerformanceResultEdition {
+  id             String             @id @default(cuid())
+  measureId      String
+  measure        PerformanceMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  executionState String
+  conclusion     String
+  verifiedAt     DateTime           @default(now())
+  verifiedById   String?
+  verifiedBy     Profile?           @relation("PerformanceEditionVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([measureId, verifiedAt])
+}
+
+model PerformanceNotice {
+  id        String             @id @default(cuid())
+  profileId String
+  profile   Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  measureId String
+  measure   PerformanceMeasure @relation(fields: [measureId], references: [id], onDelete: Cascade)
+  message   String
+  href      String
+  createdAt DateTime           @default(now())
+  readAt    DateTime?
+
+  @@index([profileId, readAt])
+  @@index([measureId])
+}
+
+enum PerformanceMeasureStatus {
+  draft
+  in_progress
+  manager_review
+  analyst_review
+  revision
+  published
 }

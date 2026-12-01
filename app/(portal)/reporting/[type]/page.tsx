@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { requireAuth } from "@/lib/auth/session";
 import {
+  PERFORMANCE_INDICATORS,
   isReportingType,
   reportingTypeDefinition,
   workspaceHref,
@@ -21,6 +22,7 @@ export default async function ReportingTypePage({ params }: { params: Promise<{ 
   const definition = reportingTypeDefinition(type);
   if (type === "internal_audits" && isAdmin) redirect("/admin");
   if (roles[0]) redirect(workspaceHref(type, roles[0]));
+  if (isAdmin && type === PERFORMANCE_INDICATORS) redirect(workspaceHref(type, "manage"));
   if (!definition?.implemented) {
     return <p className="text-base text-muted-foreground">Розділ у розробці</p>;
   }

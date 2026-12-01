@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AuditFolderCard } from "@/components/audit-folder-card";
 import { ReportsLibraryFilters } from "@/components/reports-library-filters";
 import { ReportsYearXlsxExport } from "@/components/reports-year-xlsx-export";
+import { PerformancePublicSection } from "@/components/performance/public-section";
 import { getDashboardStats, getVerifiedRecentFolders } from "@/lib/repositories/dashboard-repository";
 
 type ManagementReportsOverviewProps = {
@@ -129,6 +130,12 @@ export async function ManagementReportsOverview({
           </div>
         )}
       </div>
+      <PerformancePublicSection
+        archiveFilter={archiveFilter}
+        yearFilter={yearFilter}
+        titleQuery={normalizedTitleQuery}
+        basePath={folderHrefPrefix.startsWith("/public") ? "/public/performance/years" : "/performance/view/years"}
+      />
     </section>
   );
 }

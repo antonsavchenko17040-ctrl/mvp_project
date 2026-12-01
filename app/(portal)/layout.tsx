@@ -8,6 +8,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { DismissibleDetails } from "@/components/ui/dismissible-details";
 import { clearSession, getCurrentProfile, requireAuth } from "@/lib/auth/session";
 import { getDeadlineRemindersForProfile } from "@/lib/deadline-reminders";
+import { listPerformanceNotices } from "@/lib/performance/queries";
 import { uk } from "@/lib/i18n/uk";
 import { REPORTING_TYPES } from "@/lib/reporting/catalog";
 import { formatPortalRoleSummary, roleBarForType, sidebarReportingLinks } from "@/lib/reporting/portal-access";
@@ -41,6 +42,8 @@ export default async function PortalLayout({ children }: { children: React.React
         roles,
       })
     : [];
+  const performanceNotices = profile ? await listPerformanceNotices(profile.id) : [];
+  const bellItems = [...performanceNotices, ...deadlineReminders];
 
   return (
     <div className="workspace-ui flex h-dvh w-full max-w-[100vw] flex-col overflow-hidden bg-[#f5f5f5]">
@@ -59,7 +62,7 @@ export default async function PortalLayout({ children }: { children: React.React
           <span className="truncate">{uk.appName}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
-          <DeadlineNotificationsBellHost items={deadlineReminders} />
+          <DeadlineNotificationsBellHost items={bellItems} />
           <DismissibleDetails className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1 hover:bg-muted">
               <span className="inline-flex size-9 items-center justify-center rounded-full border border-black/40 bg-[#e8d773] text-sm font-semibold text-black">

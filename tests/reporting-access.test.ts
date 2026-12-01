@@ -48,7 +48,7 @@ test("меню показує лише призначені типи, а адм�
     ["internal_audits", "performance_indicators"],
   );
   assert.equal(userLinks[0]?.href, "/editor");
-  assert.equal(userLinks[1]?.href, "/reporting/performance_indicators/manager");
+  assert.equal(userLinks[1]?.href, "/performance/manager");
 
   const adminLinks = sidebarReportingLinks({ isAdmin: true, assignments: [] });
   assert.equal(adminLinks.length, 5);
@@ -84,4 +84,17 @@ test("шлях робочої області визначає тип і роль
   });
   assert.equal(reportingTypeHref({ typeKey: "internal_audits", isAdmin: true, roles: ["editor"] }), "/admin");
   assert.equal(workspaceHref("quarterly_planning", "ssp"), "/reporting/quarterly_planning/ssp");
+  assert.deepEqual(reportingContextFromPath("/performance/editor/years/2026/measures/abc"), {
+    typeKey: "performance_indicators",
+    role: "editor",
+  });
+  assert.deepEqual(reportingContextFromPath("/performance/admin"), {
+    typeKey: "performance_indicators",
+    role: "manage",
+  });
+  assert.deepEqual(reportingContextFromPath("/admin"), {
+    typeKey: "internal_audits",
+    role: "manage",
+  });
+  assert.equal(workspaceHref("performance_indicators", "manage"), "/performance/admin");
 });

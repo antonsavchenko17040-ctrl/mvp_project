@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { db } from "@/lib/db";
 import { hasAnyRole } from "@/lib/auth/roles";
+import { ensurePerformanceSchema } from "@/lib/performance/migrate";
 import { ensureReportingAccessMigrated } from "@/lib/reporting/migrate";
 import { effectiveInternalRoles, normalizeAssignments, canAccessReportingType } from "@/lib/reporting/portal-access";
 import { isReportingType, isOperationalRole, type OperationalRole } from "@/lib/reporting/catalog";
@@ -70,6 +71,7 @@ export const getSession = cache(async () => {
 
   const p = session.profile;
   await ensureReportingAccessMigrated();
+  await ensurePerformanceSchema();
   const roleRows = await db.profileRole.findMany({
     where: { profileId: p.id },
     select: { role: true },
