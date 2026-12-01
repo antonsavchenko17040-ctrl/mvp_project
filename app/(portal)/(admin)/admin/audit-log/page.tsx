@@ -18,6 +18,9 @@ const entityTypeLabels: Record<string, string> = {
   user: "Користувач",
   department: "Підрозділ",
   system: "Система",
+  performance_year_folder: "Річна папка показників",
+  performance_group: "Група заходів",
+  performance_measure: "Показник діяльності",
 };
 
 const roleLabels: Record<string, string> = {
@@ -52,15 +55,20 @@ function AuditLogEntityCell({
   entry,
   sequenceByRecommendationId,
   existingAuditFolderIds,
+  performanceMeasureYears,
+  performanceFolderYears,
 }: {
   entry: {
     entityType: string;
     entityId: string;
     recommendationId: string | null;
     auditFolderId: string | null;
+    reportingType?: string;
   };
   sequenceByRecommendationId: Map<string, number>;
   existingAuditFolderIds: Set<string>;
+  performanceMeasureYears: Map<string, number>;
+  performanceFolderYears: Map<string, number>;
 }) {
   const typeLabel = entityTypeLabels[entry.entityType] ?? entry.entityType;
   const recommendationId = resolveRecommendationId(entry);
@@ -111,6 +119,27 @@ function AuditLogEntityCell({
         >
           Відкрити папку аудиту
         </Link>
+      ) : null}
+      {entry.entityType === "performance_measure" && performanceMeasureYears.has(entry.entityId) ? (
+        <Link
+          href={`/performance/admin/years/${performanceMeasureYears.get(entry.entityId)}/measures/${entry.entityId}`}
+          className="mt-0.5 block text-xs text-sky-800 hover:underline"
+        >
+          Відкрити показник
+        </Link>
+      ) : null}
+      {entry.entityType === "performance_year_folder" && performanceFolderYears.has(entry.entityId) ? (
+        <Link
+          href={`/performance/admin/years/${performanceFolderYears.get(entry.entityId)}`}
+          className="mt-0.5 block text-xs text-sky-800 hover:underline"
+        >
+          Відкрити річну папку
+        </Link>
+      ) : null}
+      {entry.reportingType ? (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {entry.reportingType === "performance_indicators" ? "Показники діяльності" : entry.reportingType}
+        </div>
       ) : null}
     </>
   );
@@ -186,6 +215,32 @@ export default async function AdminAuditLogPage({
     recommendations.map((item) => [item.id, item.sequenceNumber]),
   );
   const existingAuditFolderIds = new Set(auditFolders.map((item) => item.id));
+  const performanceMeasureIds = entries
+    .filter((entry) => entry.entityType === "performance_measure")
+    .map((entry) => entry.entityId)
+    .filter(Boolean);
+  const performanceFolderIds = entries
+    .filter((entry) => entry.entityType === "performance_year_folder")
+    .map((entry) => entry.entityId)
+    .filter(Boolean);
+  const [performanceMeasures, performanceFolders] = await Promise.all([
+    performanceMeasureIds.length > 0
+      ? db.performanceMeasure.findMany({
+          where: { id: { in: performanceMeasureIds } },
+          select: { id: true, group: { select: { folder: { select: { year: true } } } } },
+        })
+      : Promise.resolve([]),
+    performanceFolderIds.length > 0
+      ? db.performanceYearFolder.findMany({
+          where: { id: { in: performanceFolderIds } },
+          select: { id: true, year: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const performanceMeasureYears = new Map(
+    performanceMeasures.map((item) => [item.id, item.group.folder.year]),
+  );
+  const performanceFolderYears = new Map(performanceFolders.map((item) => [item.id, item.year]));
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -328,6 +383,8 @@ export default async function AdminAuditLogPage({
                       entry={entry}
                       sequenceByRecommendationId={sequenceByRecommendationId}
                       existingAuditFolderIds={existingAuditFolderIds}
+                      performanceMeasureYears={performanceMeasureYears}
+                      performanceFolderYears={performanceFolderYears}
                     />
                   </td>
                   <td className={cn(dataTable.cell, "max-w-md break-words")}>

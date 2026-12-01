@@ -23,13 +23,33 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   fullName: "ПІБ",
   role: "Роль",
   name: "Назва",
+  activityText: "Заходи / напрями діяльності",
+  criteriaText: "Критерії оцінки ефективності",
+  executionState: "Стан виконання",
+  conclusion: "Висновок",
+  departments: "Відповідальний підрозділ",
+  changeReason: "Причина змін",
+  publishedExecutionState: "Опублікований стан виконання",
+  publishedConclusion: "Опублікований висновок",
+  year: "Рік",
+  title: "Назва",
+  position: "Номер",
+  archivedAt: "Архівування",
 };
 
 export function fieldLabelUk(field: string): string {
   return AUDIT_FIELD_LABELS[field] ?? field;
 }
 
-export type AuditEntityType = "recommendation" | "audit_folder" | "user" | "department" | "system";
+export type AuditEntityType =
+  | "recommendation"
+  | "audit_folder"
+  | "user"
+  | "department"
+  | "system"
+  | "performance_year_folder"
+  | "performance_group"
+  | "performance_measure";
 
 /** Одна зміна поля / статусу в Difference. */
 export type AuditFieldChange = {
@@ -57,6 +77,8 @@ export type WriteAuditLogInput = {
   summary: string;
   /** Difference: before/after змін статусу або полів. */
   difference?: AuditDifference | Record<string, unknown>;
+  /** Тип звітності для подій окремого модуля. */
+  reportingType?: string | null;
 };
 
 export function buildStatusDifference(
@@ -211,6 +233,7 @@ export async function writeAuditLog(input: WriteAuditLogInput): Promise<void> {
         summary: input.summary,
         /** Difference (JSON) */
         difference: JSON.stringify(normalizeDifference(input.difference)),
+        reportingType: input.reportingType ?? "",
       },
     });
   } catch (error) {
@@ -283,6 +306,22 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "department.archived": "Архівовано підрозділ",
   "department.member_assigned": "Додано до підрозділу",
   "department.member_removed": "Вилучено з підрозділу",
+  "performance.folder_created": "Створено річну папку показників",
+  "performance.folder_archived": "Архівовано річну папку показників",
+  "performance.folder_deleted": "Видалено річну папку показників",
+  "performance.group_created": "Створено групу заходів",
+  "performance.group_deleted": "Видалено групу заходів",
+  "performance.measure_created": "Створено показник",
+  "performance.measure_updated": "Оновлено показник",
+  "performance.measure_assigned": "Показник передано в роботу",
+  "performance.measure_supplemented": "Доповнено показник",
+  "performance.measure_deleted": "Видалено показник",
+  "performance.result_saved": "Збережено результати показника",
+  "performance.submitted_manager": "Результати надіслано на погодження",
+  "performance.manager_approved": "Керівник погодив результати",
+  "performance.manager_returned": "Керівник повернув на доопрацювання",
+  "performance.verified": "Аналітик верифікував результати",
+  "performance.analyst_returned": "Аналітик повернув на доопрацювання",
 };
 
 export function auditActionLabel(action: string): string {

@@ -7,6 +7,8 @@ export type DeadlineReminderItem = {
   daysLeft: number;
   href: string;
   message: string;
+  /** Дедлайни внутрішніх аудитів лишаються з лічильником днів. Інші сповіщення — без нього. */
+  variant?: "deadline" | "notice";
 };
 
 export type DeadlineUrgencyBand = "red" | "yellow";

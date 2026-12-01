@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { reportingContextFromPath, reportingTypeDefinition } from "@/lib/reporting/catalog";
+import {
+  PERFORMANCE_FULL_TITLE,
+  PERFORMANCE_INDICATORS,
+  reportingContextFromPath,
+  reportingTypeDefinition,
+} from "@/lib/reporting/catalog";
 import type { RoleBarPill } from "@/lib/reporting/portal-access";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +24,17 @@ export function ReportingRoleBar({
   if (!definition) return null;
   const pills = bars[context.typeKey] ?? [];
   const activeKey = context.role;
+  const yearMatch = pathname.match(/\/years\/(\d{4})(?:\/|$)/);
+  const title =
+    context.typeKey === PERFORMANCE_INDICATORS
+      ? yearMatch
+        ? `${PERFORMANCE_FULL_TITLE} ${yearMatch[1]}`
+        : PERFORMANCE_FULL_TITLE
+      : definition.label;
 
   return (
     <div className="mb-5 border-b border-black/15 pb-4">
-      <h1 className="text-[1.75rem] font-semibold leading-tight">{definition.label}</h1>
+      <h1 className="text-[1.75rem] font-semibold leading-tight">{title}</h1>
       {pills.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {pills.map((pill) => {

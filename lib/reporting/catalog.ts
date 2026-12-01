@@ -1,6 +1,10 @@
 import type { UserRole } from "@/lib/types";
 
 export const INTERNAL_AUDITS = "internal_audits";
+export const PERFORMANCE_INDICATORS = "performance_indicators";
+
+export const PERFORMANCE_FULL_TITLE =
+  "Показники ефективності діяльності Національного агентства з питань запобігання корупції";
 
 export const OPERATIONAL_ROLES = ["editor", "ssp", "manager", "analyst"] as const;
 export type OperationalRole = (typeof OPERATIONAL_ROLES)[number];
@@ -14,7 +18,7 @@ export type ReportingTypeDefinition = {
 
 export const REPORTING_TYPES: readonly ReportingTypeDefinition[] = [
   { key: INTERNAL_AUDITS, label: "Внутрішні аудити", implemented: true },
-  { key: "performance_indicators", label: "Показники діяльності", implemented: false },
+  { key: PERFORMANCE_INDICATORS, label: "Показники діяльності", implemented: true },
   { key: "annual_planning", label: "Річне планування", implemented: false },
   { key: "quarterly_planning", label: "Квартальне планування", implemented: false },
   { key: "audit_strategy_2026_2030", label: "Стратегія внутрішнього аудиту 2026-2030", implemented: false },
@@ -49,6 +53,10 @@ export function workspaceHref(typeKey: string, role: OperationalRole | "manage")
     if (role === "manage") return "/admin";
     return INTERNAL_ROLE_PREFIX[role];
   }
+  if (typeKey === PERFORMANCE_INDICATORS) {
+    if (role === "manage") return "/performance/admin";
+    return `/performance/${role}`;
+  }
   if (role === "manage") return `/reporting/${typeKey}`;
   return `/reporting/${typeKey}/${role}`;
 }
@@ -59,6 +67,7 @@ export function reportingTypeHref(input: {
   roles: OperationalRole[];
 }): string {
   if (input.typeKey === INTERNAL_AUDITS && input.isAdmin) return "/admin";
+  if (input.typeKey === PERFORMANCE_INDICATORS && input.isAdmin) return "/performance/admin";
   const first = OPERATIONAL_ROLES.find((role) => input.roles.includes(role));
   if (first) return workspaceHref(input.typeKey, first);
   return `/reporting/${input.typeKey}`;
@@ -78,6 +87,12 @@ export function reportingContextFromPath(pathname: string): ReportingPathContext
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
       return { typeKey: INTERNAL_AUDITS, role };
     }
+  }
+  if (pathname === "/performance" || pathname.startsWith("/performance/")) {
+    const segment = pathname.split("/")[2] ?? "";
+    if (segment === "admin") return { typeKey: PERFORMANCE_INDICATORS, role: "manage" };
+    if (isOperationalRole(segment)) return { typeKey: PERFORMANCE_INDICATORS, role: segment };
+    return { typeKey: PERFORMANCE_INDICATORS, role: null };
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return { typeKey: INTERNAL_AUDITS, role: "manage" };
