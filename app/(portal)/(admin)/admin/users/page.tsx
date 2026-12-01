@@ -1,18 +1,11 @@
+import { AdminConsoleTabs } from "@/components/admin/admin-console-tabs";
 import { AdminCreateActions } from "@/components/admin/admin-create-actions";
 import { DepartmentUsersTable } from "@/components/admin/department-users-table";
 import { requireRole } from "@/lib/auth/session";
 import { getDepartments } from "@/lib/admin/departments-store";
 import { db } from "@/lib/db";
-import type { UserRole } from "@/lib/types";
 
 export default async function AdminUsersPage() {
-  const roleOptions: Array<{ value: UserRole; label: string }> = [
-    { value: "editor", label: "Редактор" },
-    { value: "ssp", label: "Відповідальний (ССП)" },
-    { value: "manager", label: "Керівник" },
-    { value: "analyst", label: "Аналітик" },
-    { value: "admin", label: "Адміністратор" },
-  ];
   const currentAdmin = await requireRole(["admin"]);
   const users = await db.profile.findMany({
     select: {
@@ -21,6 +14,7 @@ export default async function AdminUsersPage() {
       isActive: true,
       email: true,
       roles: { select: { role: true } },
+      reportingRoles: { select: { reportingType: true, role: true } },
     },
     orderBy: { fullName: "asc" },
   });
@@ -29,10 +23,15 @@ export default async function AdminUsersPage() {
 
   return (
     <section className="space-y-5">
-      <h1 className="text-3xl font-semibold">Керування користувачами</h1>
+      <div>
+        <h1 className="text-3xl font-semibold">Адміністратор</h1>
+        <p className="mt-1 text-base text-muted-foreground">
+          Ролі призначаються окремо в межах кожного типу звітності. Приналежність до ССП залишається спільною для порталу.
+        </p>
+      </div>
+      <AdminConsoleTabs active="users" />
 
       <AdminCreateActions
-        roleOptions={roleOptions}
         departments={departments.map((department) => ({
           id: department.id,
           name: department.name,
@@ -42,7 +41,6 @@ export default async function AdminUsersPage() {
       <DepartmentUsersTable
         departments={departments}
         users={users}
-        roleOptions={roleOptions}
         currentAdminId={currentAdmin.id}
       />
     </section>

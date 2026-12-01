@@ -1,5 +1,10 @@
 export type UserRole = "editor" | "ssp" | "manager" | "analyst" | "admin";
 
+export type ReportingAssignment = {
+  reportingType: string;
+  role: "editor" | "ssp" | "manager" | "analyst";
+};
+
 export type RecommendationStatus =
   | "draft"
   | "ssp_draft"
@@ -15,6 +20,7 @@ export interface Profile {
   passwordHash: string;
   fullName: string | null;
   roles: UserRole[];
+  reportingAssignments: ReportingAssignment[];
   isActive: boolean;
   mustChangePassword: boolean;
 }

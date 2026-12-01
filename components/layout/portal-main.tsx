@@ -3,9 +3,17 @@
 import { usePathname } from "next/navigation";
 
 import { PageFade } from "@/components/layout/page-fade";
+import { ReportingRoleBar } from "@/components/layout/reporting-role-bar";
+import type { RoleBarPill } from "@/lib/reporting/portal-access";
 import { cn } from "@/lib/utils";
 
-export function PortalMain({ children }: { children: React.ReactNode }) {
+export function PortalMain({
+  children,
+  roleBars,
+}: {
+  children: React.ReactNode;
+  roleBars: Record<string, RoleBarPill[]>;
+}) {
   const pathname = usePathname();
   const recommendationPage = pathname.includes("/recommendations/");
   const editorCanvas =
@@ -25,15 +33,16 @@ export function PortalMain({ children }: { children: React.ReactNode }) {
     >
       <div
         className={cn(
-          "mx-auto w-full min-w-0 max-w-full",
-          editorCanvas && "flex h-full min-h-0 flex-1 flex-col",
+          "mx-auto flex w-full min-w-0 max-w-full flex-col",
+          editorCanvas && "h-full min-h-0 flex-1",
         )}
       >
-        {editorCanvas ? (
-          children
-        ) : (
-          <PageFade className="w-full min-w-0">{children}</PageFade>
-        )}
+        <div className={cn(editorCanvas && "px-5 pt-4 xl:px-7")}>
+          <ReportingRoleBar bars={roleBars} />
+        </div>
+        <div className={cn(editorCanvas && "flex min-h-0 flex-1 flex-col")}>
+          {editorCanvas ? children : <PageFade className="w-full min-w-0">{children}</PageFade>}
+        </div>
       </div>
     </main>
   );

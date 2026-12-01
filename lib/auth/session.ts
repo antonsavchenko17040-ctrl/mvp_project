@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 
 import { db } from "@/lib/db";
 import { hasAnyRole } from "@/lib/auth/roles";
+import { ensureReportingAccessMigrated } from "@/lib/reporting/migrate";
+import { effectiveInternalRoles, normalizeAssignments, canAccessReportingType } from "@/lib/reporting/portal-access";
+import { isReportingType, isOperationalRole, type OperationalRole } from "@/lib/reporting/catalog";
 import type { Profile, UserRole } from "@/lib/types";
 
 const SESSION_COOKIE = "session_token";
@@ -66,14 +69,25 @@ export const getSession = cache(async () => {
   }
 
   const p = session.profile;
+  await ensureReportingAccessMigrated();
   const roleRows = await db.profileRole.findMany({
     where: { profileId: p.id },
     select: { role: true },
   });
+  const assignmentRows = await db.profileReportingRole.findMany({
+    where: { profileId: p.id },
+    select: { reportingType: true, role: true },
+  });
+  const profileRoles = roleRows.map((row) => row.role as UserRole);
+  const stored = assignmentRows
+    .filter((row) => isReportingType(row.reportingType) && isOperationalRole(row.role))
+    .map((row) => ({ reportingType: row.reportingType, role: row.role as UserRole }));
+  const reportingAssignments = normalizeAssignments(profileRoles, stored);
 
   return {
     ...p,
-    roles: roleRows.map((r) => r.role as UserRole),
+    roles: effectiveInternalRoles(profileRoles, reportingAssignments),
+    reportingAssignments,
   } as Profile;
 });
 
@@ -102,5 +116,18 @@ export async function requireRole(roles: UserRole[]) {
     redirect("/dashboard");
   }
 
+  return profile;
+}
+
+export async function requireReportingAccess(typeKey: string, role?: OperationalRole) {
+  const profile = await requireAuth();
+  if (!profile.isActive) redirect("/dashboard");
+  const allowed = canAccessReportingType({
+    isAdmin: profile.roles.includes("admin"),
+    assignments: profile.reportingAssignments,
+    typeKey,
+    role,
+  });
+  if (!allowed) redirect("/dashboard");
   return profile;
 }

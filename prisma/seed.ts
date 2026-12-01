@@ -9,7 +9,7 @@ const DEFAULT_PASSWORD = "TempPass#2026";
 
 async function upsertUser(email: string, roles: UserRole[], fullName: string) {
   const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
-  return prisma.profile.upsert({
+  const user = await prisma.profile.upsert({
     where: { email },
     update: {
       fullName,
@@ -32,6 +32,18 @@ async function upsertUser(email: string, roles: UserRole[], fullName: string) {
       },
     },
   });
+  await prisma.profileReportingRole.deleteMany({ where: { profileId: user.id } });
+  const operational = roles.filter((role) => role !== "admin");
+  if (operational.length > 0) {
+    await prisma.profileReportingRole.createMany({
+      data: operational.map((role) => ({
+        profileId: user.id,
+        reportingType: "internal_audits",
+        role,
+      })),
+    });
+  }
+  return user;
 }
 
 async function main() {

@@ -2,24 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import {
   Archive,
+  BarChart3,
+  CalendarRange,
   ChevronDown,
   ClipboardList,
   FolderOpen,
-  Folders,
-  History,
   LayoutDashboard,
+  LineChart,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
-  UserCheck,
-  UserCog,
-  UserPen,
-  Users,
+  Target,
 } from "lucide-react";
 
+import { reportingContextFromPath } from "@/lib/reporting/catalog";
 import { uk } from "@/lib/i18n/uk";
 import {
   isPortalDashboardActive,
@@ -29,24 +28,21 @@ import {
   PORTAL_REPORTS_ACTIVE_HOME,
   PORTAL_REPORTS_COMPLETED_HOME,
 } from "@/lib/reports-section";
-import type { UserRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const roleWorkspaceMap: Record<
-  Exclude<UserRole, "admin">,
-  { href: string; label: string; icon: ComponentType<{ className?: string }> }
-> = {
-  editor: { href: "/editor", label: "Редактор", icon: UserPen },
-  ssp: { href: "/ssp", label: "Відповідальний", icon: Users },
-  manager: { href: "/manager", label: "Керівник", icon: UserCog },
-  analyst: { href: "/analyst", label: "Аналітик", icon: UserCheck },
+const reportingIcons: Record<string, ComponentType<{ className?: string }>> = {
+  internal_audits: ClipboardList,
+  performance_indicators: LineChart,
+  annual_planning: CalendarRange,
+  quarterly_planning: BarChart3,
+  audit_strategy_2026_2030: Target,
 };
 
-const adminNavItems = [
-  { href: "/admin/users", label: "Користувачі", icon: Users as ComponentType<{ className?: string }> },
-  { href: "/admin", label: "Список аудитів", icon: Folders as ComponentType<{ className?: string }> },
-  { href: "/admin/audit-log", label: "Журнал змін", icon: History as ComponentType<{ className?: string }> },
-] as const;
+export type SidebarReportingItem = {
+  key: string;
+  href: string;
+  label: string;
+};
 
 const reportsNavItems = [
   {
@@ -84,6 +80,7 @@ const Item = ({
   pathname,
   compact = false,
   collapsed = false,
+  active,
 }: {
   href: string;
   label: string;
@@ -91,8 +88,9 @@ const Item = ({
   pathname: string;
   compact?: boolean;
   collapsed?: boolean;
+  active?: boolean;
 }) => {
-  const active = isActivePath(pathname, href);
+  const isActive = active ?? isActivePath(pathname, href);
   return (
     <Link
       href={href}
@@ -101,26 +99,27 @@ const Item = ({
         "flex items-center border-b border-black py-2.5 text-base font-medium transition-colors",
         collapsed ? "justify-center px-2" : "gap-2.5 px-6",
         !collapsed && compact && "pl-12 text-sm font-normal",
-        active ? "bg-[#eee6a5] text-foreground" : "text-foreground hover:bg-[#f2ecbe]",
+        isActive ? "bg-[#eee6a5] text-foreground" : "text-foreground hover:bg-[#f2ecbe]",
       )}
     >
       <Icon className={cn("size-[1.125rem] shrink-0", !collapsed && compact && "size-4")} />
-      {collapsed ? null : <span className="truncate">{label}</span>}
+      {collapsed ? null : <span className="min-w-0 leading-snug">{label}</span>}
     </Link>
   );
 };
 
-const roleOrder: Array<Exclude<UserRole, "admin">> = ["editor", "ssp", "manager", "analyst"];
-
-export function Sidebar({ userRoles }: { userRoles: UserRole[] }) {
+export function Sidebar({
+  isAdmin,
+  canCollapse,
+  reportingItems,
+}: {
+  isAdmin: boolean;
+  canCollapse: boolean;
+  reportingItems: SidebarReportingItem[];
+}) {
   const pathname = usePathname();
-  const hasAdmin = userRoles.includes("admin");
-  const roleItems = useMemo(() => {
-    return roleOrder.filter((role) => userRoles.includes(role)).map((role) => roleWorkspaceMap[role]);
-  }, [userRoles]);
-  const [adminOpen, setAdminOpen] = useState(true);
+  const reportingContext = reportingContextFromPath(pathname);
   const [reportsOpen, setReportsOpen] = useState(true);
-  const canCollapse = userRoles.includes("editor");
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -135,10 +134,6 @@ export function Sidebar({ userRoles }: { userRoles: UserRole[] }) {
       return next;
     });
   };
-
-  useEffect(() => {
-    if (pathname.startsWith("/admin")) setAdminOpen(true);
-  }, [pathname]);
 
   useEffect(() => {
     if (isPortalReportsLibraryActive(pathname)) setReportsOpen(true);
@@ -204,36 +199,26 @@ export function Sidebar({ userRoles }: { userRoles: UserRole[] }) {
         </div>
 
         <div>
-          {hasAdmin ? (
-            <div>
-              <button
-                type="button"
-                onClick={() => setAdminOpen((value) => !value)}
-                title={canCollapse && collapsed ? "Адміністратор" : undefined}
-                className={cn(
-                  "flex w-full items-center border-b border-black py-2.5 text-base font-medium text-foreground transition-colors hover:bg-[#f2ecbe]",
-                  canCollapse && collapsed ? "justify-center px-2" : "gap-2.5 px-6",
-                )}
-              >
-                <Shield className="size-[1.125rem] shrink-0" />
-                {canCollapse && collapsed ? null : (
-                  <span className="min-w-0 flex-1 truncate text-left">Адміністратор</span>
-                )}
-                {canCollapse && collapsed ? null : (
-                  <ChevronDown
-                    className={cn("size-[1.125rem] shrink-0 transition-transform", adminOpen && "rotate-180")}
-                  />
-                )}
-              </button>
-              {adminOpen
-                ? adminNavItems.map((item) => (
-                    <Item key={item.href} {...item} pathname={pathname} compact collapsed={canCollapse && collapsed} />
-                  ))
-                : null}
-            </div>
+          {isAdmin ? (
+            <Item
+              href="/admin/users"
+              label="Адміністратор"
+              icon={Shield}
+              pathname={pathname}
+              collapsed={canCollapse && collapsed}
+              active={pathname.startsWith("/admin/users") || pathname.startsWith("/admin/audit-log")}
+            />
           ) : null}
-          {roleItems.map((item) => (
-            <Item key={item.href} {...item} pathname={pathname} collapsed={canCollapse && collapsed} />
+          {reportingItems.map((item) => (
+            <Item
+              key={item.key}
+              href={item.href}
+              label={item.label}
+              icon={reportingIcons[item.key] ?? ClipboardList}
+              pathname={pathname}
+              collapsed={canCollapse && collapsed}
+              active={reportingContext?.typeKey === item.key}
+            />
           ))}
         </div>
       </nav>

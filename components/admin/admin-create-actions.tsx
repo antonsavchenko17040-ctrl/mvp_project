@@ -15,22 +15,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { UserRole } from "@/lib/types";
+import { ROLE_LABEL_UK } from "@/lib/auth/roles";
+import { OPERATIONAL_ROLES, REPORTING_TYPES } from "@/lib/reporting/catalog";
 import { cn } from "@/lib/utils";
 
 const yellowButtonClass =
   "rounded-3xl border border-black/10 bg-[#e8d773] px-4 text-sm font-semibold text-black hover:bg-[#dcca64] sm:text-base";
 
-type RoleOption = { value: UserRole; label: string };
-
 type DepartmentOption = { id: string; name: string };
 
 type AdminCreateActionsProps = {
-  roleOptions: RoleOption[];
   departments: DepartmentOption[];
 };
 
-export function AdminCreateActions({ roleOptions, departments }: AdminCreateActionsProps) {
+export function AdminCreateActions({ departments }: AdminCreateActionsProps) {
   const [userOpen, setUserOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
 
@@ -56,7 +54,7 @@ export function AdminCreateActions({ roleOptions, departments }: AdminCreateActi
 
       <Dialog open={userOpen} onOpenChange={setUserOpen}>
         <DialogContent
-          className="gap-5 p-5 sm:max-w-lg sm:p-6"
+          className="max-h-[85vh] gap-5 overflow-y-auto p-5 sm:max-w-xl sm:p-6"
           overlayClassName="bg-black/45 backdrop-blur-[1px]"
         >
           <DialogHeader>
@@ -79,21 +77,27 @@ export function AdminCreateActions({ roleOptions, departments }: AdminCreateActi
                 className="h-10"
               />
             </div>
+            <input type="hidden" name="access_form" value="reporting" />
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" name="is_admin" />
+              {ROLE_LABEL_UK.admin}
+              <span className="text-muted-foreground">глобальний доступ до всіх типів звітності</span>
+            </label>
             <div className="space-y-2">
-              <Label>Ролі (оберіть одну або кілька) <span className="text-destructive" title="Обов’язкове поле">*</span></Label>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-md border bg-background px-3 py-2">
-                {roleOptions.map((roleOption) => (
-                  <label key={roleOption.value} className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="roles"
-                      value={roleOption.value}
-                      defaultChecked={roleOption.value === "editor"}
-                    />
-                    {roleOption.label}
-                  </label>
-                ))}
-              </div>
+              <Label>Ролі в межах типу звітності</Label>
+              {REPORTING_TYPES.map((type) => (
+                <fieldset key={type.key} className="rounded-md border border-black/15 px-3 py-2">
+                  <legend className="px-1 text-sm font-semibold">{type.label}</legend>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {OPERATIONAL_ROLES.map((role) => (
+                      <label key={role} className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input type="checkbox" name="grant" value={`${type.key}:${role}`} />
+                        {ROLE_LABEL_UK[role]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="create_user_department">ССП <span className="text-destructive" title="Обов’язкове поле">*</span></Label>
