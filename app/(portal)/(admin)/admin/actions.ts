@@ -37,6 +37,7 @@ import { buildObjectDifference, buildUpdateSummary, statusLabelUk, writeAuditLog
 import { clearTempPassword, setTempPassword } from "@/lib/auth/temp-password-store";
 import { actingRoleForAnalyst, actingRoleForManager } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/session";
+import { INTERNAL_AUDITS, REPORTING_TYPES, isOperationalRole } from "@/lib/reporting/catalog";
 import { parseDateOnlyInput } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { canTransition } from "@/lib/domain/recommendation-state-machine";
@@ -59,11 +60,51 @@ function generateTempPassword() {
 function parseRolesFromForm(formData: FormData): UserRole[] {
   const raw = formData.getAll("roles").map((v) => String(v));
   const roles = raw.filter((r): r is UserRole => allowedRoles.includes(r as UserRole));
-  const unique = [...new Set(roles)];
-  if (unique.length === 0) {
-    throw new Error("Оберіть хоча б одну роль.");
+  return [...new Set(roles)];
+}
+
+function parseReportingGrants(formData: FormData): Array<{ reportingType: string; role: UserRole }> {
+  const typeKeys = new Set(REPORTING_TYPES.map((item) => item.key));
+  const grants: Array<{ reportingType: string; role: UserRole }> = [];
+  const seen = new Set<string>();
+  for (const value of formData.getAll("grant").map((item) => String(item))) {
+    const [reportingType, role] = value.split(":");
+    if (!reportingType || !role || !typeKeys.has(reportingType) || !isOperationalRole(role)) continue;
+    const key = `${reportingType}:${role}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    grants.push({ reportingType, role });
   }
-  return unique;
+  return grants;
+}
+
+async function replaceProfileAccess(
+  userId: string,
+  grants: Array<{ reportingType: string; role: UserRole }>,
+  isAdmin: boolean,
+) {
+  await db.$transaction(async (tx) => {
+    await tx.profileReportingRole.deleteMany({ where: { profileId: userId } });
+    if (grants.length > 0) {
+      await tx.profileReportingRole.createMany({
+        data: grants.map((grant) => ({
+          profileId: userId,
+          reportingType: grant.reportingType,
+          role: grant.role,
+        })),
+      });
+    }
+    await tx.profileRole.deleteMany({ where: { profileId: userId } });
+    const profileRoles = [
+      ...(isAdmin ? [{ profileId: userId, role: "admin" as const }] : []),
+      ...grants
+        .filter((grant) => grant.reportingType === INTERNAL_AUDITS)
+        .map((grant) => ({ profileId: userId, role: grant.role })),
+    ];
+    if (profileRoles.length > 0) {
+      await tx.profileRole.createMany({ data: profileRoles });
+    }
+  });
 }
 
 export async function createUserAccount(formData: FormData) {
@@ -71,7 +112,14 @@ export async function createUserAccount(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const fullName = String(formData.get("full_name") ?? "");
   const departmentId = String(formData.get("department_id") ?? "").trim();
-  const roles = parseRolesFromForm(formData);
+  const legacyRoles = parseRolesFromForm(formData);
+  const isAdmin = formData.get("is_admin") === "on" || legacyRoles.includes("admin");
+  const grants = parseReportingGrants(formData);
+  if (formData.get("access_form") !== "reporting") {
+    for (const role of legacyRoles.filter(isOperationalRole)) {
+      grants.push({ reportingType: INTERNAL_AUDITS, role });
+    }
+  }
   const tempPassword = generateTempPassword();
   await db.profile.create({
     data: {
@@ -80,11 +128,11 @@ export async function createUserAccount(formData: FormData) {
       fullName,
       isActive: true,
       mustChangePassword: true,
-      roles: { create: roles.map((role) => ({ role })) },
     },
   });
   const createdUser = await db.profile.findUnique({ where: { email }, select: { id: true } });
   if (createdUser) {
+    await replaceProfileAccess(createdUser.id, grants, isAdmin);
     await setTempPassword(createdUser.id, tempPassword);
     if (departmentId) {
       await assignDepartmentMember(departmentId, createdUser.id);
@@ -96,7 +144,7 @@ export async function createUserAccount(formData: FormData) {
       entityType: "user",
       entityId: createdUser.id,
       summary: `Створено користувача ${email}`,
-      difference: { email, fullName, roles, departmentId: departmentId || null },
+      difference: { email, fullName, isAdmin, grants, departmentId: departmentId || null },
     });
   }
 
@@ -104,30 +152,48 @@ export async function createUserAccount(formData: FormData) {
   revalidatePath("/admin/users");
 }
 
-export async function assignRole(formData: FormData) {
+export async function saveReportingAccess(formData: FormData) {
   const sessionProfile = await requireRole(["admin"]);
   const userId = String(formData.get("user_id") ?? "");
-  const roles = parseRolesFromForm(formData);
-  if (userId === sessionProfile.id && !roles.includes("admin")) {
+  if (!userId) throw new Error("Не вказано користувача.");
+  const legacyRoles = parseRolesFromForm(formData);
+  const isAdmin = formData.get("is_admin") === "on" || legacyRoles.includes("admin");
+  if (userId === sessionProfile.id && !isAdmin) {
     throw new Error("Не можна зняти з себе роль адміністратора.");
   }
-  await db.$transaction([
-    db.profileRole.deleteMany({ where: { profileId: userId } }),
-    db.profileRole.createMany({
-      data: roles.map((role) => ({ profileId: userId, role })),
-    }),
-  ]);
+  const grants = parseReportingGrants(formData);
+  if (formData.get("access_form") !== "reporting") {
+    const preserved = await db.profileReportingRole.findMany({
+      where: { profileId: userId, reportingType: { not: INTERNAL_AUDITS } },
+      select: { reportingType: true, role: true },
+    });
+    for (const item of preserved) {
+      if (isOperationalRole(item.role)) grants.push(item);
+    }
+    for (const role of legacyRoles.filter(isOperationalRole)) {
+      grants.push({ reportingType: INTERNAL_AUDITS, role });
+    }
+  }
+  await replaceProfileAccess(userId, grants, isAdmin);
+  const summaryParts = REPORTING_TYPES.map((type) => {
+    const roles = grants.filter((grant) => grant.reportingType === type.key).map((grant) => grant.role);
+    return roles.length ? `${type.label}: ${roles.join(", ")}` : null;
+  }).filter(Boolean);
   await writeAuditLog({
     actor: sessionProfile,
     actorRole: "admin",
     action: "user.role_assigned",
     entityType: "user",
     entityId: userId,
-    summary: `Оновлено ролі користувача: ${roles.join(", ")}`,
-    difference: { userId, roles },
+    summary: `Оновлено доступ: ${isAdmin ? "Адміністратор. " : ""}${summaryParts.join("; ") || "без ролей у типах звітності"}`,
+    difference: { userId, isAdmin, grants },
   });
   revalidatePath("/admin");
   revalidatePath("/admin/users");
+}
+
+export async function assignRole(formData: FormData) {
+  await saveReportingAccess(formData);
 }
 
 export async function deleteUserAccount(formData: FormData) {

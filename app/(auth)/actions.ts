@@ -2,23 +2,14 @@
 
 import { redirect } from "next/navigation";
 
-import { loginRedirectPath } from "@/lib/auth/roles";
 import { verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
+import { ensureReportingAccessMigrated } from "@/lib/reporting/migrate";
 import { db } from "@/lib/db";
-import type { UserRole } from "@/lib/types";
 
 export interface LoginActionState {
   error?: string;
 }
-
-const roleWorkspacePath: Record<UserRole, string> = {
-  editor: "/editor",
-  ssp: "/ssp",
-  manager: "/manager",
-  analyst: "/analyst",
-  admin: "/admin",
-};
 
 export async function signInAction(
   _prevState: LoginActionState,
@@ -39,13 +30,8 @@ export async function signInAction(
     return { error: "Невірна електронна пошта або пароль." };
   }
 
-  const roleRows = await db.profileRole.findMany({
-    where: { profileId: profile.id },
-    select: { role: true },
-  });
-  const roles = roleRows.map((r) => r.role as UserRole);
-
+  await ensureReportingAccessMigrated();
   await createSession(profile.id);
-  redirect(loginRedirectPath(roleWorkspacePath, roles));
+  redirect("/dashboard");
 }
 

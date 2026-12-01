@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AdminConsoleTabs } from "@/components/admin/admin-console-tabs";
 import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditDescription } from "@/lib/audit-log";
 import { requireRole } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -206,7 +207,11 @@ export default async function AdminAuditLogPage({
 
   return (
     <section className="space-y-5">
-      <h1 className="text-3xl font-semibold">Audit Log — історія змін</h1>
+      <div>
+        <h1 className="text-3xl font-semibold">Адміністратор</h1>
+      </div>
+      <AdminConsoleTabs active="audit" />
+      <h2 className="text-2xl font-semibold">Журнал змін</h2>
 
       <Card>
         <CardHeader>

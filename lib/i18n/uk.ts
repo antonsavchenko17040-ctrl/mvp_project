@@ -16,8 +16,8 @@ export const uk = {
   ] as const,
   weekdaysShort: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"] as const,
   nav: {
-    dashboard: "Головна сторінка",
-    reports: "Бібліотека звітів",
+    dashboard: "Головна",
+    reports: "Бібліотека",
     editorDesk: "Робочий стіл редактора",
     sspDesk: "Робочий стіл ССП",
     managerDesk: "Робочий стіл керівника",

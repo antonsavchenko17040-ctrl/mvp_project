@@ -5,17 +5,19 @@ import { Search, Trash2 } from "lucide-react";
 
 import {
   assignDepartmentMemberAction,
-  assignRole,
   deleteUserAccount,
   removeDepartmentMemberAction,
+  saveReportingAccess,
 } from "@/app/(portal)/(admin)/admin/actions";
 import { DepartmentSectionHeader } from "@/components/admin/department-section-header";
 import { GenerateUserPasswordButton } from "@/components/admin/generate-user-password-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatRolesList } from "@/lib/auth/roles";
-import type { UserRole } from "@/lib/types";
+import { ROLE_LABEL_UK } from "@/lib/auth/roles";
+import { formatPortalRoleSummary } from "@/lib/reporting/portal-access";
+import { OPERATIONAL_ROLES, REPORTING_TYPES } from "@/lib/reporting/catalog";
+import type { ReportingAssignment, UserRole } from "@/lib/types";
 import { dataTable, dataTableClassName, dataTableCols, dataTableWrapClassName } from "@/lib/ui/data-table";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +32,7 @@ type TableUser = {
   isActive: boolean;
   email: string;
   roles: Array<{ role: string }>;
+  reportingRoles: Array<{ reportingType: string; role: string }>;
 };
 
 type TableDepartment = {
@@ -38,29 +41,33 @@ type TableDepartment = {
   memberIds: string[];
 };
 
-type RoleOption = { value: UserRole; label: string };
-
 type DepartmentUsersTableProps = {
   departments: TableDepartment[];
   users: TableUser[];
-  roleOptions: RoleOption[];
   currentAdminId: string;
 };
 
+function assignmentsOf(user: TableUser): ReportingAssignment[] {
+  return user.reportingRoles.flatMap((item) =>
+    item.role === "editor" || item.role === "ssp" || item.role === "manager" || item.role === "analyst"
+      ? [{ reportingType: item.reportingType, role: item.role }]
+      : [],
+  );
+}
+
 function UserRowCells({
   user,
-  roleOptions,
   currentAdminId,
   departmentId,
   rowKey,
 }: {
   user: TableUser;
-  roleOptions: RoleOption[];
   currentAdminId: string;
   departmentId?: string;
   rowKey: string;
 }) {
-  const roleValues = user.roles.map((item) => item.role as UserRole);
+  const isAdmin = user.roles.some((item) => item.role === "admin");
+  const granted = new Set(user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`));
 
   return (
     <>
@@ -73,24 +80,31 @@ function UserRowCells({
         <p className="font-mono text-sm">{user.email}</p>
       </td>
       <td className={dataTable.cell}>
-        <form action={assignRole} className="space-y-2">
+        <form action={saveReportingAccess} className="space-y-2">
           <input type="hidden" name="user_id" value={user.id} />
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {roleOptions.map((roleOption) => (
-              <label
-                key={`${rowKey}-${roleOption.value}`}
-                className="flex cursor-pointer items-center gap-1.5 text-sm leading-tight"
-              >
-                <input
-                  type="checkbox"
-                  name="roles"
-                  value={roleOption.value}
-                  defaultChecked={roleValues.includes(roleOption.value)}
-                />
-                {roleOption.label}
-              </label>
-            ))}
-          </div>
+          <input type="hidden" name="access_form" value="reporting" />
+          <label className="flex cursor-pointer items-center gap-1.5 text-sm font-medium">
+            <input type="checkbox" name="is_admin" defaultChecked={isAdmin} />
+            {ROLE_LABEL_UK.admin}
+          </label>
+          {REPORTING_TYPES.map((type) => (
+            <fieldset key={`${rowKey}-${type.key}`} className="rounded-md border border-black/15 px-2 py-1.5">
+              <legend className="px-1 text-xs font-semibold">{type.label}</legend>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {OPERATIONAL_ROLES.map((role) => (
+                  <label key={role} className="flex cursor-pointer items-center gap-1.5 text-sm leading-tight">
+                    <input
+                      type="checkbox"
+                      name="grant"
+                      value={`${type.key}:${role}`}
+                      defaultChecked={granted.has(`${type.key}:${role}`)}
+                    />
+                    {ROLE_LABEL_UK[role]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
           <Button type="submit" variant="outline" size="sm">
             Зберегти
           </Button>
@@ -141,7 +155,6 @@ function UserRowCells({
 export function DepartmentUsersTable({
   departments,
   users,
-  roleOptions,
   currentAdminId,
 }: DepartmentUsersTableProps) {
   const [search, setSearch] = useState("");
@@ -249,7 +262,6 @@ export function DepartmentUsersTable({
                           >
                             <UserRowCells
                               user={member}
-                              roleOptions={roleOptions}
                               currentAdminId={currentAdminId}
                               departmentId={department.id}
                               rowKey={rowKey}
@@ -276,8 +288,9 @@ export function DepartmentUsersTable({
                               <option value="">-- Оберіть користувача --</option>
                               {availableUsers.map((user) => (
                                 <option key={user.id} value={user.id}>
-                                  {`${user.fullName ?? "Без імені"} (${formatRolesList(
+                                  {`${user.fullName ?? "Без імені"} (${formatPortalRoleSummary(
                                     user.roles.map((role) => role.role as UserRole),
+                                    assignmentsOf(user),
                                   )})`}
                                 </option>
                               ))}
@@ -314,7 +327,6 @@ export function DepartmentUsersTable({
                       >
                         <UserRowCells
                           user={user}
-                          roleOptions={roleOptions}
                           currentAdminId={currentAdminId}
                           rowKey={rowKey}
                         />

@@ -6,10 +6,11 @@ import { DeadlineNotificationsBellHost } from "@/components/layout/deadline-noti
 import { PortalMain } from "@/components/layout/portal-main";
 import { Sidebar } from "@/components/layout/sidebar";
 import { DismissibleDetails } from "@/components/ui/dismissible-details";
-import { formatRolesList } from "@/lib/auth/roles";
 import { clearSession, getCurrentProfile, requireAuth } from "@/lib/auth/session";
 import { getDeadlineRemindersForProfile } from "@/lib/deadline-reminders";
 import { uk } from "@/lib/i18n/uk";
+import { REPORTING_TYPES } from "@/lib/reporting/catalog";
+import { formatPortalRoleSummary, roleBarForType, sidebarReportingLinks } from "@/lib/reporting/portal-access";
 import { PORTAL_DASHBOARD_HOME } from "@/lib/reports-section";
 
 async function signOut() {
@@ -27,6 +28,12 @@ export default async function PortalLayout({ children }: { children: React.React
   }
 
   const roles = profile?.roles ?? [];
+  const assignments = profile?.reportingAssignments ?? [];
+  const isAdmin = roles.includes("admin");
+  const reportingItems = sidebarReportingLinks({ isAdmin, assignments });
+  const roleBars = Object.fromEntries(
+    REPORTING_TYPES.map((type) => [type.key, roleBarForType({ typeKey: type.key, isAdmin, assignments })]),
+  );
   const canReceiveDeadlineReminders = roles.includes("ssp") || roles.includes("manager");
   const deadlineReminders = canReceiveDeadlineReminders
     ? await getDeadlineRemindersForProfile({
@@ -61,7 +68,7 @@ export default async function PortalLayout({ children }: { children: React.React
               <div className="min-w-0">
                 <p className="truncate text-base font-medium">{profile?.fullName ?? "Користувач"}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {roles.length ? formatRolesList(roles) : "невідома роль"}
+                  {profile ? formatPortalRoleSummary(roles, assignments) : "невідома роль"}
                 </p>
               </div>
             </summary>
@@ -79,8 +86,8 @@ export default async function PortalLayout({ children }: { children: React.React
         </div>
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-        <Sidebar userRoles={roles} />
-        <PortalMain>{children}</PortalMain>
+        <Sidebar isAdmin={isAdmin} canCollapse={roles.includes("editor")} reportingItems={reportingItems} />
+        <PortalMain roleBars={roleBars}>{children}</PortalMain>
       </div>
     </div>
   );

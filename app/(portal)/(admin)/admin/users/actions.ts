@@ -4,4 +4,5 @@ export {
   deleteUserAccount,
   generateUserPassword,
   hardDeleteRecommendation,
+  saveReportingAccess,
 } from "../actions";
