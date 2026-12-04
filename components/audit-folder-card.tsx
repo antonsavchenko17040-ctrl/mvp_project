@@ -83,7 +83,7 @@ export function AuditFolderCard({ folder, href }: AuditFolderCardProps) {
     <Link href={href} className="group block h-full min-h-0 rounded-[20px] focus-visible:outline-none">
       <article
         className={cn(
-          "flex h-full min-h-0 flex-col rounded-[20px] border border-black bg-white px-4 py-4 text-black",
+          "flex h-full min-h-0 flex-col rounded-[20px] border border-black bg-white px-4 py-4 font-sans text-black",
           "transition-colors duration-150",
           "hover:bg-[#fef5ca] group-hover:bg-[#fef5ca] group-focus-visible:bg-[#fef5ca]",
         )}
@@ -91,9 +91,9 @@ export function AuditFolderCard({ folder, href }: AuditFolderCardProps) {
         <div className="flex items-start gap-3">
           <FileText className="mt-0.5 size-6 shrink-0" strokeWidth={1.75} aria-hidden />
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold leading-snug">{folder.title}</h3>
+            <h3 className="text-[20px] font-semibold leading-[1.25]">{folder.title}</h3>
             <p className="mt-2.5">
-              <span className="inline-flex h-7 items-center rounded-full border border-neutral-800 px-3 text-sm font-medium leading-none">
+              <span className="inline-flex h-7 items-center rounded-full border border-neutral-800 px-3 text-[14px] font-medium leading-none">
                 {folder.year}
               </span>
             </p>
@@ -101,16 +101,16 @@ export function AuditFolderCard({ folder, href }: AuditFolderCardProps) {
         </div>
 
         <div className="mt-4 flex items-baseline justify-between gap-3">
-          <p className="text-[15px] leading-snug">Кількість рекомендацій:</p>
-          <p className="text-[1.75rem] font-bold leading-none tabular-nums">{total}</p>
+          <p className="text-[16px] font-normal leading-snug">Кількість рекомендацій:</p>
+          <p className="text-[26px] font-semibold leading-none">{total}</p>
         </div>
 
         <ul className="mt-3">
           {rows.map((row) => (
             <li key={row.key} className="flex items-center gap-3 border-t border-[#c0c0c0] py-2.5">
               <StatusIcon rowKey={row.key} />
-              <span className="min-w-0 flex-1 text-[15px] leading-snug">{row.label}</span>
-              <span className="text-lg font-bold leading-none tabular-nums">{row.count}</span>
+              <span className="min-w-0 flex-1 text-[16px] font-normal leading-snug">{row.label}</span>
+              <span className="text-[16px] font-semibold leading-none">{row.count}</span>
             </li>
           ))}
         </ul>
