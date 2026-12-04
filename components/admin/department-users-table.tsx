@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   assignDepartmentMemberAction,
@@ -55,22 +56,45 @@ function assignmentsOf(user: TableUser): ReportingAssignment[] {
   );
 }
 
+function roleSnapshotValue(admin: boolean, grants: Iterable<string>) {
+  return `${admin ? "1" : "0"}:${[...grants].sort().join("|")}`;
+}
+
+function roleSnapshot(user: TableUser) {
+  const admin = user.roles.some((item) => item.role === "admin");
+  const grants = admin ? [] : user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`);
+  return roleSnapshotValue(admin, grants);
+}
+
+function grantsFromUser(user: TableUser) {
+  const admin = user.roles.some((item) => item.role === "admin");
+  if (admin) return new Set<string>();
+  return new Set(user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`));
+}
+
 function UserRowCells({
   user,
   currentAdminId,
   departmentId,
   rowKey,
+  onSaved,
 }: {
   user: TableUser;
   currentAdminId: string;
   departmentId?: string;
   rowKey: string;
+  onSaved: (userId: string, isAdmin: boolean, grants: string[]) => void;
 }) {
-  const initiallyAdmin = user.roles.some((item) => item.role === "admin");
-  const [isAdmin, setIsAdmin] = useState(initiallyAdmin);
-  const [selectedGrants, setSelectedGrants] = useState<Set<string>>(() =>
-    initiallyAdmin ? new Set() : new Set(user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`)),
-  );
+  const serverSnapshot = roleSnapshot(user);
+  const [seenServerSnapshot, setSeenServerSnapshot] = useState(serverSnapshot);
+  const [isAdmin, setIsAdmin] = useState(() => user.roles.some((item) => item.role === "admin"));
+  const [selectedGrants, setSelectedGrants] = useState<Set<string>>(() => grantsFromUser(user));
+  const [formEpoch, setFormEpoch] = useState(0);
+  if (seenServerSnapshot !== serverSnapshot) {
+    setSeenServerSnapshot(serverSnapshot);
+    setIsAdmin(user.roles.some((item) => item.role === "admin"));
+    setSelectedGrants(grantsFromUser(user));
+  }
 
   return (
     <>
@@ -83,7 +107,19 @@ function UserRowCells({
         <p className="font-mono text-sm">{user.email}</p>
       </td>
       <td className={dataTable.cell}>
-        <form action={saveReportingAccess} className="space-y-2">
+        <form
+          className="space-y-2"
+          onReset={() => setFormEpoch((epoch) => epoch + 1)}
+          action={async (formData) => {
+            await saveReportingAccess(formData);
+            const admin = formData.get("is_admin") === "on";
+            const grants = admin ? [] : formData.getAll("grant").map(String);
+            toast.success("Ролі збережено.");
+            onSaved(user.id, admin, grants);
+            window.setTimeout(() => setFormEpoch((epoch) => epoch + 1), 300);
+          }}
+        >
+          <div key={formEpoch} className="space-y-2">
           <input type="hidden" name="user_id" value={user.id} />
           <input type="hidden" name="access_form" value="reporting" />
           <label className="flex cursor-pointer items-center gap-1.5 text-sm font-medium">
@@ -138,6 +174,7 @@ function UserRowCells({
           <Button type="submit" variant="outline" size="sm">
             Зберегти
           </Button>
+          </div>
         </form>
       </td>
       <td className={cn(dataTable.cell, "text-center")}>
@@ -188,7 +225,29 @@ export function DepartmentUsersTable({
   currentAdminId,
 }: DepartmentUsersTableProps) {
   const [search, setSearch] = useState("");
+  const [savedAccess, setSavedAccess] = useState<Record<string, { isAdmin: boolean; grants: string[] }>>({});
+  const [rowEpoch, setRowEpoch] = useState<Record<string, number>>({});
   const query = search.trim().toLocaleLowerCase("uk");
+
+  function accessFor(user: TableUser): TableUser {
+    const saved = savedAccess[user.id];
+    if (!saved) return user;
+    return {
+      ...user,
+      roles: saved.isAdmin ? [{ role: "admin" }] : user.roles.filter((item) => item.role !== "admin"),
+      reportingRoles: saved.grants.map((grant) => {
+        const [reportingType, role] = grant.split(":");
+        return { reportingType, role };
+      }),
+    };
+  }
+
+  function rememberAccess(userId: string, isAdmin: boolean, grants: string[]) {
+    setSavedAccess((current) => ({ ...current, [userId]: { isAdmin, grants } }));
+    window.setTimeout(() => {
+      setRowEpoch((current) => ({ ...current, [userId]: (current[userId] ?? 0) + 1 }));
+    }, 300);
+  }
 
   const userMap = useMemo(() => new Map(users.map((user) => [user.id, user])), [users]);
   const assignedIds = useMemo(
@@ -291,10 +350,12 @@ export function DepartmentUsersTable({
                             className={cn(dataTable.bodyRow, dataTable.rowHover, "align-middle")}
                           >
                             <UserRowCells
-                              user={member}
+                              key={`${rowKey}-${rowEpoch[member.id] ?? 0}`}
+                              user={accessFor(member)}
                               currentAdminId={currentAdminId}
                               departmentId={department.id}
                               rowKey={rowKey}
+                              onSaved={rememberAccess}
                             />
                           </tr>
                         );
@@ -316,14 +377,17 @@ export function DepartmentUsersTable({
                               required
                             >
                               <option value="">-- Оберіть користувача --</option>
-                              {availableUsers.map((user) => (
+                              {availableUsers.map((user) => {
+                                const shown = accessFor(user);
+                                return (
                                 <option key={user.id} value={user.id}>
-                                  {`${user.fullName ?? "Без імені"} (${formatPortalRoleSummary(
-                                    user.roles.map((role) => role.role as UserRole),
-                                    assignmentsOf(user),
+                                  {`${shown.fullName ?? "Без імені"} (${formatPortalRoleSummary(
+                                    shown.roles.map((role) => role.role as UserRole),
+                                    assignmentsOf(shown),
                                   )})`}
                                 </option>
-                              ))}
+                                );
+                              })}
                             </select>
                             <Button type="submit" variant="secondary" className="shrink-0">
                               Додати
@@ -356,9 +420,11 @@ export function DepartmentUsersTable({
                         className={cn(dataTable.bodyRow, dataTable.rowHover, "align-middle")}
                       >
                         <UserRowCells
-                          user={user}
+                          key={`${rowKey}-${rowEpoch[user.id] ?? 0}`}
+                          user={accessFor(user)}
                           currentAdminId={currentAdminId}
                           rowKey={rowKey}
+                          onSaved={rememberAccess}
                         />
                       </tr>
                     );

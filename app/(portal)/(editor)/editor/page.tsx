@@ -12,7 +12,7 @@ export default async function EditorPage({
 }: {
   searchParams: Promise<{ error?: string; row?: string; q?: string; year?: string; ok?: string }>;
 }) {
-  const profile = await requireRole(["editor"]);
+  await requireRole(["editor"]);
   const query = await searchParams;
   const errorRow = query.row ? ` (рядок ${query.row})` : "";
   const currentYear = new Date().getFullYear();
@@ -21,7 +21,6 @@ export default async function EditorPage({
   const yearFilter = Number.isFinite(yearRaw) ? yearRaw : null;
 
   const folders = await db.auditFolder.findMany({
-    where: { createdById: profile.id },
     include: {
       recommendations: {
         where: { isActive: true, status: { not: "ssp_draft" } },
@@ -58,7 +57,7 @@ export default async function EditorPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Мої папки аудиту</CardTitle>
+          <CardTitle>Папки аудиту</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <Suspense

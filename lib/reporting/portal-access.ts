@@ -3,7 +3,6 @@ import type { UserRole } from "@/lib/types";
 
 import {
   INTERNAL_AUDITS,
-  PERFORMANCE_INDICATORS,
   OPERATIONAL_ROLES,
   REPORTING_TYPES,
   isOperationalRole,
@@ -97,15 +96,8 @@ export function roleBarForType(input: {
   assignments: ReportingAssignment[];
 }): RoleBarPill[] {
   const assigned = rolesForType(input.assignments, input.typeKey);
-  if (input.isAdmin && (input.typeKey === INTERNAL_AUDITS || input.typeKey === PERFORMANCE_INDICATORS)) {
-    return [
-      { key: "manage", label: "Адміністрування", href: workspaceHref(input.typeKey, "manage") },
-      ...OPERATIONAL_ROLES.map((role) => ({
-        key: role,
-        label: ROLE_LABEL_UK[role],
-        href: workspaceHref(input.typeKey, role),
-      })),
-    ];
+  if (input.isAdmin) {
+    return [{ key: "manage", label: "Адміністрування", href: workspaceHref(input.typeKey, "manage") }];
   }
   return assigned.map((role) => ({
     key: role,

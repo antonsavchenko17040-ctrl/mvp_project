@@ -85,7 +85,7 @@ export async function createRecommendation(formData: FormData) {
   const informingDeadline = parseDateOnlyInput(String(formData.get("informing_deadline") ?? ""));
 
   const folder = await db.auditFolder.findFirst({
-    where: { id: auditFolderId, createdById: profile.id },
+    where: { id: auditFolderId },
     select: { id: true, archivedAt: true },
   });
   if (!folder) {
@@ -193,7 +193,6 @@ export async function startExecution(formData: FormData) {
   const recommendation = await db.recommendation.findFirst({
     where: {
       id: recommendationId,
-      auditFolder: { createdById: profile.id },
     },
     select: {
       assigneeUserId: true,
@@ -339,9 +338,6 @@ export async function updateRecommendation(formData: FormData) {
   const recommendation = await db.recommendation.findFirst({
     where: {
       id: recommendationId,
-      auditFolder: {
-        createdById: profile.id,
-      },
     },
     select: {
       id: true,
@@ -473,7 +469,6 @@ export async function supplementRecommendationField(formData: FormData) {
   const recommendation = await db.recommendation.findFirst({
     where: {
       id: recommendationId,
-      auditFolder: { createdById: profile.id },
     },
     include: {
       auditFolder: { select: { archivedAt: true } },
@@ -664,9 +659,6 @@ export async function deleteRecommendation(formData: FormData) {
   const recommendation = await db.recommendation.findFirst({
     where: {
       id: recommendationId,
-      auditFolder: {
-        createdById: profile.id,
-      },
     },
     select: {
       id: true,
@@ -711,7 +703,7 @@ export async function archiveAuditFolder(formData: FormData) {
   const auditFolderId = String(formData.get("audit_folder_id") ?? "");
 
   const folder = await db.auditFolder.findFirst({
-    where: { id: auditFolderId, createdById: profile.id },
+    where: { id: auditFolderId },
     select: {
       id: true,
       title: true,

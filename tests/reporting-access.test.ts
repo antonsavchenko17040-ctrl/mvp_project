@@ -65,6 +65,21 @@ test("меню показує лише призначені типи, а адм�
   assert.equal(adminLinks[0]?.href, "/admin");
 });
 
+test("адміністратор у кожному типі бачить лише адміністрування", () => {
+  const assignments = [
+    { reportingType: "internal_audits", role: "editor" as const },
+    { reportingType: "performance_indicators", role: "ssp" as const },
+  ];
+  for (const typeKey of ["internal_audits", "performance_indicators", "annual_planning"]) {
+    const pills = roleBarForType({ typeKey, isAdmin: true, assignments });
+    assert.deepEqual(
+      pills.map((pill) => pill.key),
+      ["manage"],
+    );
+    assert.equal(pills[0]?.label, "Адміністрування");
+  }
+});
+
 test("перемикач ролей внутрішніх аудитів містить лише призначені ролі", () => {
   const pills = roleBarForType({
     typeKey: "internal_audits",
