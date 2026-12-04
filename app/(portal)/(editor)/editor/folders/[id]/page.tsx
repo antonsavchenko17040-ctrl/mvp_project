@@ -65,12 +65,12 @@ export default async function EditorFolderPage({
     ok?: string;
   }>;
 }) {
-  const profile = await requireRole(["editor"]);
+  await requireRole(["editor"]);
   const routeParams = await params;
   const query = await searchParams;
 
   const folder = await db.auditFolder.findFirst({
-    where: { id: routeParams.id, createdById: profile.id },
+    where: { id: routeParams.id },
     select: { id: true, title: true, createdAt: true, archivedAt: true },
   });
   if (!folder) notFound();

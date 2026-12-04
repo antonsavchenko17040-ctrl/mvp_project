@@ -11,10 +11,10 @@ export default async function EditorFolderLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const profile = await requireRole(["editor"]);
+  await requireRole(["editor"]);
   const { id } = await params;
   const folder = await db.auditFolder.findFirst({
-    where: { id, createdById: profile.id },
+    where: { id },
     select: { id: true, title: true },
   });
   if (!folder) return children;

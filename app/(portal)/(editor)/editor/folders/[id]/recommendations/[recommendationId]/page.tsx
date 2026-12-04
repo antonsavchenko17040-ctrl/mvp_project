@@ -64,12 +64,12 @@ export default async function EditorRecommendationDetailPage({
   params: Promise<{ id: string; recommendationId: string }>;
   searchParams: Promise<{ error?: string; ok?: string; supplement?: string }>;
 }) {
-  const profile = await requireRole(["editor"]);
+  await requireRole(["editor"]);
   const { id: folderId, recommendationId } = await params;
   const query = await searchParams;
 
   const folder = await db.auditFolder.findFirst({
-    where: { id: folderId, createdById: profile.id },
+    where: { id: folderId },
     select: { id: true, title: true, archivedAt: true },
   });
   if (!folder) notFound();
