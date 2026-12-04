@@ -40,12 +40,22 @@ import {
 } from "@/lib/table-sort";
 import {
   dataTable,
-  dataTableCols,
   roleWorkspaceListCard,
 } from "@/lib/ui/data-table";
 import { cn } from "@/lib/utils";
 
 const sspSortKeys = ["number", "folder", "deadline", "significance", "status"] as const;
+/**
+ * Колонка «№» у цьому просторі була 54px на таблиці 1280px.
+ * Ці 54px порівну додані до шести колонок, що лишились.
+ */
+const sspCols = {
+  folder: "w-[14.765625%]",
+  text: "w-[20.46875%]",
+  deadline: "w-[14.765625%]",
+  significance: "w-[14.765625%]",
+  status: "w-[14.765625%]",
+} as const;
 type SspSortKey = (typeof sspSortKeys)[number];
 const sspSortDefaults: TableSortState<SspSortKey> = { key: "number", dir: "asc", explicit: false };
 
@@ -187,30 +197,20 @@ export default async function SspPage({
               <thead className={dataTable.thead}>
                 <tr className={dataTable.headRow}>
                   <TableSortableTh
-                    label="№"
-                    column="number"
-                    sort={sort}
-                    defaults={sspSortDefaults}
-                    pathname="/ssp"
-                    preserveParams={preserveParams}
-                    className={dataTableCols.num}
-                    align="center"
-                  />
-                  <TableSortableTh
                     label="Назва звіту"
                     column="folder"
                     sort={sort}
                     defaults={sspSortDefaults}
                     pathname="/ssp"
                     preserveParams={preserveParams}
-                    className={dataTableCols.folder}
+                    className={sspCols.folder}
                   />
-                  <th className={cn(dataTable.th, dataTableCols.text)}>
+                  <th className={cn(dataTable.th, sspCols.text)}>
                     <span className={dataTable.thLabel}>
                       Недоліки, проблеми та порушення (точки зростання)
                     </span>
                   </th>
-                  <th className={cn(dataTable.th, dataTableCols.text)}>
+                  <th className={cn(dataTable.th, sspCols.text)}>
                     <span className={dataTable.thLabel}>Надані аудиторські рекомендації</span>
                   </th>
                   <Suspense
@@ -222,7 +222,7 @@ export default async function SspPage({
                         defaults={sspSortDefaults}
                         pathname="/ssp"
                         preserveParams={preserveParams}
-                        className={dataTableCols.deadline}
+                        className={sspCols.deadline}
                         align="center"
                       />
                     }
@@ -235,7 +235,7 @@ export default async function SspPage({
                       defaults={sspSortDefaults}
                       pathname="/ssp"
                       preserveParams={preserveParams}
-                      className={dataTableCols.deadline}
+                      className={sspCols.deadline}
                       align="center"
                     />
                   </Suspense>
@@ -246,7 +246,7 @@ export default async function SspPage({
                     defaults={sspSortDefaults}
                     pathname="/ssp"
                     preserveParams={preserveParams}
-                    className={dataTableCols.significance}
+                    className={sspCols.significance}
                     align="center"
                   />
                   <Suspense
@@ -258,7 +258,7 @@ export default async function SspPage({
                         defaults={sspSortDefaults}
                         pathname="/ssp"
                         preserveParams={preserveParams}
-                        className={dataTableCols.status}
+                        className={sspCols.status}
                         align="center"
                       />
                     }
@@ -271,7 +271,7 @@ export default async function SspPage({
                       defaults={sspSortDefaults}
                       pathname="/ssp"
                       preserveParams={preserveParams}
-                      className={dataTableCols.status}
+                      className={sspCols.status}
                       align="center"
                     />
                   </Suspense>
@@ -280,7 +280,7 @@ export default async function SspPage({
               <tbody>
                 {filteredData.length === 0 ? (
                   <tr className={dataTable.bodyRowFluid}>
-                    <td colSpan={7} className={dataTable.emptyCell}>
+                    <td colSpan={6} className={dataTable.emptyCell}>
                       {searchQuery
                         ? "За вашим запитом рекомендацій не знайдено."
                         : "Рекомендацій за обраним фільтром немає."}
@@ -294,29 +294,26 @@ export default async function SspPage({
                       highlighted={highlightId === item.id}
                       density="compact"
                     >
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.num} align="center">
-                        {item.sequenceNumber}
-                      </EditorRecommendationTableCell>
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.folder}>
+                      <EditorRecommendationTableCell density="compact" className={sspCols.folder}>
                         {item.auditFolder.title}
                       </EditorRecommendationTableCell>
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.text}>
+                      <EditorRecommendationTableCell density="compact" className={sspCols.text}>
                         {item.deficiency}
                       </EditorRecommendationTableCell>
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.text}>
+                      <EditorRecommendationTableCell density="compact" className={sspCols.text}>
                         {item.recommendationText}
                       </EditorRecommendationTableCell>
                       <EditorRecommendationTableCell
                         density="compact"
-                        className={cn(dataTableCols.deadline, deadlineUrgencyCellClass(item.urgency))}
+                        className={cn(sspCols.deadline, deadlineUrgencyCellClass(item.urgency))}
                         align="center"
                       >
                         {formatRecommendationDate(item.deadline)}
                       </EditorRecommendationTableCell>
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.significance} align="center">
+                      <EditorRecommendationTableCell density="compact" className={sspCols.significance} align="center">
                         {item.observationSignificance}
                       </EditorRecommendationTableCell>
-                      <EditorRecommendationTableCell density="compact" className={dataTableCols.status} align="center">
+                      <EditorRecommendationTableCell density="compact" className={sspCols.status} align="center">
                         <div className="flex justify-center">
                           <RecommendationStatusBadge
                             status={item.status}

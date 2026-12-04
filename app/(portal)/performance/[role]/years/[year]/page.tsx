@@ -57,9 +57,6 @@ export default async function PerformanceFolderPage({
 
       {!archived ? (
         <div className="flex flex-wrap gap-2">
-          <Link href={`/performance/${role}/years/${year}/new`} className={cn(buttonVariants(), "bg-[#3a6fb8] hover:bg-[#2f5e9a]")}>
-            Додати показник
-          </Link>
           <Link href={`/performance/${role}/years/${year}/bulk`} className={cn(buttonVariants({ variant: "outline" }))}>
             Додати показники
           </Link>
