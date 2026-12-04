@@ -31,6 +31,8 @@ type AdminCreateActionsProps = {
 export function AdminCreateActions({ departments }: AdminCreateActionsProps) {
   const [userOpen, setUserOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [selectedGrants, setSelectedGrants] = useState<Set<string>>(() => new Set());
 
   return (
     <>
@@ -52,7 +54,16 @@ export function AdminCreateActions({ departments }: AdminCreateActionsProps) {
         </Button>
       </div>
 
-      <Dialog open={userOpen} onOpenChange={setUserOpen}>
+      <Dialog
+        open={userOpen}
+        onOpenChange={(open) => {
+          setUserOpen(open);
+          if (!open) {
+            setIsAdmin(false);
+            setSelectedGrants(new Set());
+          }
+        }}
+      >
         <DialogContent
           className="max-h-[85vh] gap-5 overflow-y-auto p-5 sm:max-w-xl sm:p-6"
           overlayClassName="bg-black/45 backdrop-blur-[1px]"
@@ -79,7 +90,16 @@ export function AdminCreateActions({ departments }: AdminCreateActionsProps) {
             </div>
             <input type="hidden" name="access_form" value="reporting" />
             <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" name="is_admin" />
+              <input
+                type="checkbox"
+                name="is_admin"
+                checked={isAdmin}
+                onChange={(event) => {
+                  const next = event.target.checked;
+                  setIsAdmin(next);
+                  if (next) setSelectedGrants(new Set());
+                }}
+              />
               {ROLE_LABEL_UK.admin}
               <span className="text-muted-foreground">глобальний доступ до всіх типів звітності</span>
             </label>
@@ -89,12 +109,35 @@ export function AdminCreateActions({ departments }: AdminCreateActionsProps) {
                 <fieldset key={type.key} className="rounded-md border border-black/15 px-3 py-2">
                   <legend className="px-1 text-sm font-semibold">{type.label}</legend>
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
-                    {OPERATIONAL_ROLES.map((role) => (
-                      <label key={role} className="flex cursor-pointer items-center gap-2 text-sm">
-                        <input type="checkbox" name="grant" value={`${type.key}:${role}`} />
-                        {ROLE_LABEL_UK[role]}
-                      </label>
-                    ))}
+                    {OPERATIONAL_ROLES.map((role) => {
+                      const grantKey = `${type.key}:${role}`;
+                      return (
+                        <label
+                          key={role}
+                          className={cn(
+                            "flex items-center gap-2 text-sm",
+                            isAdmin ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            name="grant"
+                            value={grantKey}
+                            checked={!isAdmin && selectedGrants.has(grantKey)}
+                            disabled={isAdmin}
+                            onChange={(event) => {
+                              setSelectedGrants((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) next.add(grantKey);
+                                else next.delete(grantKey);
+                                return next;
+                              });
+                            }}
+                          />
+                          {ROLE_LABEL_UK[role]}
+                        </label>
+                      );
+                    })}
                   </div>
                 </fieldset>
               ))}

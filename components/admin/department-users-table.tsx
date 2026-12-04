@@ -66,8 +66,11 @@ function UserRowCells({
   departmentId?: string;
   rowKey: string;
 }) {
-  const isAdmin = user.roles.some((item) => item.role === "admin");
-  const granted = new Set(user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`));
+  const initiallyAdmin = user.roles.some((item) => item.role === "admin");
+  const [isAdmin, setIsAdmin] = useState(initiallyAdmin);
+  const [selectedGrants, setSelectedGrants] = useState<Set<string>>(() =>
+    initiallyAdmin ? new Set() : new Set(user.reportingRoles.map((item) => `${item.reportingType}:${item.role}`)),
+  );
 
   return (
     <>
@@ -84,24 +87,51 @@ function UserRowCells({
           <input type="hidden" name="user_id" value={user.id} />
           <input type="hidden" name="access_form" value="reporting" />
           <label className="flex cursor-pointer items-center gap-1.5 text-sm font-medium">
-            <input type="checkbox" name="is_admin" defaultChecked={isAdmin} />
+            <input
+              type="checkbox"
+              name="is_admin"
+              checked={isAdmin}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setIsAdmin(next);
+                if (next) setSelectedGrants(new Set());
+              }}
+            />
             {ROLE_LABEL_UK.admin}
           </label>
           {REPORTING_TYPES.map((type) => (
             <fieldset key={`${rowKey}-${type.key}`} className="rounded-md border border-black/15 px-2 py-1.5">
               <legend className="px-1 text-xs font-semibold">{type.label}</legend>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {OPERATIONAL_ROLES.map((role) => (
-                  <label key={role} className="flex cursor-pointer items-center gap-1.5 text-sm leading-tight">
-                    <input
-                      type="checkbox"
-                      name="grant"
-                      value={`${type.key}:${role}`}
-                      defaultChecked={granted.has(`${type.key}:${role}`)}
-                    />
-                    {ROLE_LABEL_UK[role]}
-                  </label>
-                ))}
+                {OPERATIONAL_ROLES.map((role) => {
+                  const grantKey = `${type.key}:${role}`;
+                  return (
+                    <label
+                      key={role}
+                      className={cn(
+                        "flex items-center gap-1.5 text-sm leading-tight",
+                        isAdmin ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        name="grant"
+                        value={grantKey}
+                        checked={!isAdmin && selectedGrants.has(grantKey)}
+                        disabled={isAdmin}
+                        onChange={(event) => {
+                          setSelectedGrants((current) => {
+                            const next = new Set(current);
+                            if (event.target.checked) next.add(grantKey);
+                            else next.delete(grantKey);
+                            return next;
+                          });
+                        }}
+                      />
+                      {ROLE_LABEL_UK[role]}
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
           ))}

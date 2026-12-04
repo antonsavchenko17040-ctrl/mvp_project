@@ -6,6 +6,7 @@ import {
   canAccessReportingType,
   effectiveInternalRoles,
   normalizeAssignments,
+  operationalGrantsForProfile,
   roleBarForType,
   sidebarReportingLinks,
 } from "../lib/reporting/portal-access";
@@ -17,6 +18,15 @@ test("наявні ролі без нових призначень лишают�
     { reportingType: "internal_audits", role: "analyst" },
   ]);
   assert.deepEqual(effectiveInternalRoles(["editor", "analyst"], assignments), ["editor", "analyst"]);
+});
+
+test("роль адміністратора знімає операційні призначення", () => {
+  const grants = [
+    { reportingType: "internal_audits", role: "editor" },
+    { reportingType: "performance_indicators", role: "analyst" },
+  ];
+  assert.deepEqual(operationalGrantsForProfile(grants, true), []);
+  assert.deepEqual(operationalGrantsForProfile(grants, false), grants);
 });
 
 test("адміністратор не втрачає глобальний доступ, а чужий тип не відкриває внутрішні аудити", () => {

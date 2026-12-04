@@ -114,6 +114,11 @@ export function roleBarForType(input: {
   }));
 }
 
+/** Адміністратор уже має повний доступ, тож операційні ролі разом із ним не зберігаються. */
+export function operationalGrantsForProfile<T>(grants: T[], isAdmin: boolean): T[] {
+  return isAdmin ? [] : grants;
+}
+
 export function formatPortalRoleSummary(profileRoles: UserRole[], assignments: ReportingAssignment[]): string {
   const labels: string[] = [];
   if (profileRoles.includes("admin")) labels.push(ROLE_LABEL_UK.admin);
