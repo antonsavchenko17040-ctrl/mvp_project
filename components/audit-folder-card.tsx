@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { CircleCheck, Eye, FileText, TriangleAlert } from "lucide-react";
 
 import type { RecommendationStatus } from "@prisma/client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { countExecutionStatuses } from "@/lib/recommendation-execution-status";
 import { cn } from "@/lib/utils";
 
 export type AuditFolderCardFolderBase = {
@@ -32,121 +30,91 @@ type AuditFolderCardProps =
   | { folder: AuditFolderCardWorkflowFolder; href: string; variant?: "workflow" }
   | { folder: AuditFolderCardExecutionFolder; href: string; variant: "execution" };
 
-const EXECUTION_BADGES = [
-  { key: "full" as const, label: "Виконано повністю", className: "bg-[#cfecc4] text-[#3d8b24]" },
-  { key: "partial" as const, label: "Виконано частково", className: "bg-[#f3e9b6] text-[#9f8413]" },
-  { key: "notDone" as const, label: "Не виконано", className: "bg-[#f3c8c8] text-[#9b2f2f]" },
-  {
-    key: "deadlineNotReached" as const,
-    label: "Термін виконання не настав",
-    className: "bg-[#c8def6] text-[#2f5e9a]",
-  },
-] as const;
+const STATUS_ROWS: ReadonlyArray<{
+  key: "draft" | "inProgress" | "review" | "revision" | "verified";
+  label: string;
+  statuses: readonly string[];
+}> = [
+  { key: "draft", label: "Чернетка", statuses: ["draft", "ssp_draft"] },
+  { key: "inProgress", label: "У роботі", statuses: ["in_progress"] },
+  { key: "review", label: "На перевірці", statuses: ["manager_review", "on_review"] },
+  { key: "revision", label: "Доопрацювання", statuses: ["revision"] },
+  { key: "verified", label: "Верифіковано", statuses: ["published"] },
+];
 
-export function AuditFolderCard(props: AuditFolderCardProps) {
-  const { folder, href, variant = "workflow" } = props;
+function countStatuses(recommendations: { status?: string | null }[]) {
+  return STATUS_ROWS.map((row) => ({
+    ...row,
+    count: recommendations.filter((item) => item.status != null && row.statuses.includes(item.status)).length,
+  }));
+}
+
+function InProgressIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden>
+      <circle
+        cx="12"
+        cy="12"
+        r="8"
+        fill="none"
+        stroke="#0069aa"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeDasharray="38 16"
+        transform="rotate(40 12 12)"
+      />
+    </svg>
+  );
+}
+
+function StatusIcon({ rowKey }: { rowKey: (typeof STATUS_ROWS)[number]["key"] }) {
+  if (rowKey === "draft") return <FileText className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />;
+  if (rowKey === "inProgress") return <InProgressIcon />;
+  if (rowKey === "review") return <Eye className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />;
+  if (rowKey === "revision") return <TriangleAlert className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />;
+  return <CircleCheck className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />;
+}
+
+export function AuditFolderCard({ folder, href }: AuditFolderCardProps) {
   const total = folder.recommendations.length;
-  const isArchived = folder.archivedAt != null && folder.archivedAt !== "";
-
-const executionCounts =
-  props.variant === "execution"
-    ? countExecutionStatuses(
-        props.folder.recommendations.filter(
-          (item) => !item.status || item.status === "published",
-        ),
-      )
-    : null;
-
-  const workflowCounts =
-    variant === "workflow"
-      ? {
-          inProgress: folder.recommendations.filter(
-            (item) => item.status === "in_progress" || item.status === "ssp_draft",
-          ).length,
-          revision: folder.recommendations.filter((item) => item.status === "revision").length,
-          onReview: folder.recommendations.filter((item) => item.status === "on_review").length,
-          done: folder.recommendations.filter((item) => item.status === "published").length,
-        }
-      : null;
+  const rows = countStatuses(folder.recommendations);
 
   return (
-    <Link href={href} className="block h-full min-h-0">
-      <Card
+    <Link href={href} className="group block h-full min-h-0 rounded-[20px] focus-visible:outline-none">
+      <article
         className={cn(
-          "h-full min-h-0 origin-center rounded-2xl border shadow-sm transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out will-change-transform",
-          "motion-safe:hover:z-10 motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.03] motion-safe:hover:shadow-md",
-          "focus-within:z-10 motion-safe:focus-within:-translate-y-0.5 motion-safe:focus-within:scale-[1.03]",
-          isArchived
-            ? "border-slate-500 bg-[#d5d9e0] text-slate-900 shadow-inner hover:border-slate-600 hover:bg-[#c4c9d2]"
-            : "border-[#b9c2ce] bg-[#edf2f8] hover:border-[#7f93ad] hover:bg-[#e2ebf6]",
+          "flex h-full min-h-0 flex-col rounded-[20px] border border-black bg-white px-4 py-4 text-black",
+          "transition-colors duration-150",
+          "hover:bg-[#fef5ca] group-hover:bg-[#fef5ca] group-focus-visible:bg-[#fef5ca]",
         )}
       >
-        <CardHeader className="shrink-0 pb-1">
-          <div className="flex items-start gap-2">
-            <FileText
-              className={cn("mt-0.5 size-5 shrink-0 2xl:size-6", isArchived && "text-slate-700")}
-            />
-            <div className="min-w-0 flex-1">
-              <CardTitle
-                className={cn(
-                  "line-clamp-2 text-xl leading-6 2xl:text-2xl 2xl:leading-7",
-                  isArchived && "text-slate-900",
-                )}
-              >
-                {folder.title}
-              </CardTitle>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground 2xl:text-sm">
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium",
-                    isArchived
-                      ? "border-slate-500 bg-slate-100 text-slate-800"
-                      : "border-black/40 bg-white text-foreground",
-                  )}
-                >
-                  {folder.year}
-                </span>
-                {isArchived ? (
-                  <span className="shrink-0 rounded-full border border-slate-600 bg-slate-700 px-2 py-0.5 text-xs font-semibold text-white">
-                    Завершено
-                  </span>
-                ) : null}
-              </p>
-            </div>
+        <div className="flex items-start gap-3">
+          <FileText className="mt-0.5 size-6 shrink-0" strokeWidth={1.75} aria-hidden />
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold leading-snug">{folder.title}</h3>
+            <p className="mt-2.5">
+              <span className="inline-flex h-7 items-center rounded-full border border-neutral-800 px-3 text-sm font-medium leading-none">
+                {folder.year}
+              </span>
+            </p>
           </div>
-        </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col space-y-2 text-base">
-          <p className="shrink-0">
-            Кількість рекомендацій: <span className="font-semibold">{total}</span>
-          </p>
-          <div className="mt-auto flex flex-wrap gap-2 pt-1">
-            {executionCounts
-              ? EXECUTION_BADGES.map((badge) => (
-                  <span key={badge.key} className={`rounded-full px-3 py-1 ${badge.className}`}>
-                    {badge.label}: <strong>{executionCounts[badge.key]}</strong>
-                  </span>
-                ))
-              : workflowCounts
-                ? (
-                    <>
-                      <span className="rounded-full bg-[#c8def6] px-3 py-1 text-[#2f5e9a]">
-                        На виконанні: <strong>{workflowCounts.inProgress}</strong>
-                      </span>
-                      <span className="rounded-full bg-[#f3c8c8] px-3 py-1 text-[#9b2f2f]">
-                        На доопрацюванні: <strong>{workflowCounts.revision}</strong>
-                      </span>
-                      <span className="rounded-full bg-[#f3e9b6] px-3 py-1 text-[#9f8413]">
-                        На перевірці: <strong>{workflowCounts.onReview}</strong>
-                      </span>
-                      <span className="rounded-full bg-[#cfecc4] px-3 py-1 text-[#3d8b24]">
-                        Виконані: <strong>{workflowCounts.done}</strong>
-                      </span>
-                    </>
-                  )
-                : null}
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        <div className="mt-4 flex items-baseline justify-between gap-3">
+          <p className="text-[15px] leading-snug">Кількість рекомендацій:</p>
+          <p className="text-[1.75rem] font-bold leading-none tabular-nums">{total}</p>
+        </div>
+
+        <ul className="mt-3">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-center gap-3 border-t border-[#c0c0c0] py-2.5">
+              <StatusIcon rowKey={row.key} />
+              <span className="min-w-0 flex-1 text-[15px] leading-snug">{row.label}</span>
+              <span className="text-lg font-bold leading-none tabular-nums">{row.count}</span>
+            </li>
+          ))}
+        </ul>
+      </article>
     </Link>
   );
 }
